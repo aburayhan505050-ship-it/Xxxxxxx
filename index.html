@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automated AI Image Generation & Background Removal Factory</title>
+    <!-- External Dependencies CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-base: #090d16;
+            --bg-surface: rgba(17, 24, 39, 0.75);
+            --bg-surface-elevated: rgba(30, 41, 59, 0.7);
+            --bg-input: rgba(15, 23, 42, 0.6);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --border-hover: rgba(99, 102, 241, 0.4);
+            
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --primary-glow: rgba(99, 102, 241, 0.35);
+            --accent: #06b6d4;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-subtle: #64748b;
+            
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 16px;
+            --radius-xl: 24px;
+            
+            --glass-blur: blur(16px);
+            --shadow-subtle: 0 4px 20px rgba(0, 0, 0, 0.25);
+            --shadow-glow: 0 0 25px var(--primary-glow);
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Base & Scrollbar */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-base); color: var(--text-main); min-height: 100vh; overflow-x: hidden; display: flex; flex-direction: column; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.4); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+
+        /* Glassmorphism Utility */
+        .glass-panel {
+            background: var(--bg-surface);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-subtle);
+        }
+
+        /* Layout Grid */
+        .app-header {
+            height: 70px;
+            padding: 0 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid var(--border-color);
+            background: rgba(9, 13, 22, 0.85);
+            backdrop-filter: blur(20px);
+        }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            gap: 1.5rem;
+            padding: 1.5rem;
+            flex: 1;
+            max-width: 1920px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* Sidebar Styles */
+        .sidebar { display: flex; flex-direction: column; gap: 1.25rem; max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 4px; }
+        .sidebar-section { padding: 1.25rem; }
+        .section-title { font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+
+        /* Form Controls */
+        .form-group { margin-bottom: 1rem; }
+        .form-group:last-child { margin-bottom: 0; }
+        label { display: block; font-size: 0.825rem; font-weight: 500; color: var(--text-muted); margin-bottom: 0.375rem; }
+        
+        .input-wrapper { position: relative; display: flex; align-items: center; }
+        .input-control, select, textarea {
+            width: 100%;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.625rem 0.875rem;
+            border-radius: var(--radius-md);
+            font-size: 0.875rem;
+            outline: none;
+            transition: var(--transition);
+        }
+        .input-control:focus, select:focus, textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-glow);
+        }
+        .input-control.has-btn { padding-right: 5rem; }
+
+        .input-btn-group { position: absolute; right: 0.375rem; display: flex; gap: 0.25rem; }
+        .icon-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.375rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .icon-btn:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.1); }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.625rem 1.25rem;
+            border-radius: var(--radius-md);
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: var(--transition);
+        }
+        .btn-primary { background: var(--primary); color: white; box-shadow: var(--shadow-glow); }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-secondary { background: rgba(255, 255, 255, 0.05); color: var(--text-main); border-color: var(--border-color); }
+        .btn-secondary:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--border-hover); }
+        .btn-danger { background: rgba(239, 68, 68, 0.2); color: var(--danger); border-color: rgba(239, 68, 68, 0.3); }
+        .btn-danger:hover { background: rgba(239, 68, 68, 0.3); }
+        .btn-success { background: rgba(16, 185, 129, 0.2); color: var(--success); border-color: rgba(16, 185, 129, 0.3); }
+        .btn-success:hover { background: rgba(16, 185, 129, 0.3); }
+        .btn-sm { padding: 0.375rem 0.75rem; font-size: 0.775rem; }
+        .btn-full { width: 100%; }
+
+        /* Automation Controls Grid */
+        .controls-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-top: 0.75rem; }
+
+        /* Content Workspace */
+        .workspace { display: flex; flex-direction: column; gap: 1.5rem; }
+
+        /* Workspace Sections */
+        .editor-panel { padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+        .editor-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+        .editor-stats { display: flex; gap: 1rem; font-size: 0.8rem; color: var(--text-muted); }
+        .editor-stats span strong { color: var(--text-main); }
+
+        .prompt-textarea-wrapper {
+            position: relative;
+            display: flex;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+        .line-numbers {
+            width: 40px;
+            padding: 0.75rem 0;
+            background: rgba(0, 0, 0, 0.2);
+            color: var(--text-subtle);
+            font-family: monospace;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            text-align: right;
+            padding-right: 0.5rem;
+            user-select: none;
+            border-right: 1px solid var(--border-color);
+        }
+        .prompt-textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            padding: 0.75rem;
+            font-family: monospace;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            resize: vertical;
+            min-height: 140px;
+            outline: none;
+            white-space: pre;
+            overflow-x: auto;
+        }
+
+        /* Automation Progress Bar */
+        .progress-card { padding: 1.25rem; display: flex; flex-direction: column; gap: 0.85rem; }
+        .progress-header { display: flex; justify-content: space-between; align-items: center; }
+        .progress-bar-bg { width: 100%; height: 10px; background: rgba(255, 255, 255, 0.05); border-radius: 5px; overflow: hidden; position: relative; }
+        .progress-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width 0.3s ease; }
+        .progress-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.75rem; text-align: center; }
+        .metric-box { background: rgba(0, 0, 0, 0.2); padding: 0.5rem; border-radius: var(--radius-sm); border: 1px solid rgba(255, 255, 255, 0.03); }
+        .metric-val { font-size: 1.1rem; font-weight: 700; color: var(--text-main); }
+        .metric-lbl { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
+
+        /* Gallery Filters & Header */
+        .gallery-panel { padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+        .gallery-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+        .search-filter-group { display: flex; gap: 0.75rem; flex-wrap: wrap; flex: 1; }
+        .search-box { position: relative; min-width: 200px; flex: 1; }
+        .search-box i { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        .search-box input { padding-left: 2.25rem; }
+
+        /* Output Gallery Grid */
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1.25rem;
+        }
+
+        .image-card {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: var(--transition);
+            position: relative;
+        }
+        .image-card:hover {
+            border-color: var(--border-hover);
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        .card-preview-wrapper {
+            position: relative;
+            width: 100%;
+            padding-top: 100%; /* 1:1 Aspect default container */
+            background: #000;
+            overflow: hidden;
+        }
+        .card-preview-wrapper.aspect-16-9 { padding-top: 56.25%; }
+        .card-preview-wrapper.aspect-9-16 { padding-top: 177.77%; }
+
+        .card-img {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: contain;
+            transition: opacity 0.3s ease;
+            background-image: linear-gradient(45deg, #1e293b 25%, transparent 25%), linear-gradient(-45deg, #1e293b 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1e293b 75%), linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        .card-tabs {
+            position: absolute;
+            top: 0.5rem; left: 0.5rem;
+            display: flex; gap: 0.25rem;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(8px);
+            padding: 0.25rem;
+            border-radius: var(--radius-sm);
+            z-index: 2;
+        }
+        .card-tab-btn {
+            background: transparent; border: none; color: var(--text-muted); font-size: 0.7rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 4px; cursor: pointer;
+        }
+        .card-tab-btn.active { background: var(--primary); color: white; }
+
+        .card-badge {
+            position: absolute; top: 0.5rem; right: 0.5rem;
+            font-size: 0.65rem; font-weight: 700; text-transform: uppercase; padding: 0.2rem 0.5rem; border-radius: var(--radius-sm); z-index: 2;
+        }
+        .badge-success { background: rgba(16, 185, 129, 0.85); color: white; }
+        .badge-pending { background: rgba(245, 158, 11, 0.85); color: white; }
+        .badge-failed { background: rgba(239, 68, 68, 0.85); color: white; }
+
+        .card-details { padding: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem; flex: 1; justify-content: space-between; }
+        .card-prompt { font-size: 0.8rem; color: var(--text-main); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
+        .card-meta { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-subtle); }
+        .card-actions { display: flex; gap: 0.35rem; margin-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 0.5rem; }
+
+        /* Console Logs Drawer */
+        .logs-panel { padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; max-height: 220px; }
+        .logs-header { display: flex; justify-content: space-between; align-items: center; }
+        .logs-stream {
+            background: #050811;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 0.5rem;
+            font-family: monospace;
+            font-size: 0.75rem;
+            height: 140px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .log-entry { display: flex; gap: 0.5rem; }
+        .log-time { color: var(--text-subtle); }
+        .log-INFO { color: #38bdf8; }
+        .log-SUCCESS { color: #4ade80; }
+        .log-WARN { color: #facc15; }
+        .log-ERROR { color: #f87171; }
+
+        /* Modal View */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        .modal-container {
+            width: 90%; max-width: 1000px; max-height: 90vh;
+            background: var(--bg-base); border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg); overflow: hidden; display: flex; flex-direction: column;
+        }
+        .modal-header { padding: 1rem; display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); }
+        .modal-body { padding: 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; align-items: center; }
+        .modal-preview-img { max-width: 100%; max-height: 60vh; object-fit: contain; border-radius: var(--radius-md); }
+
+        /* Header Status Badges */
+        .header-stats { display: flex; align-items: center; gap: 1rem; }
+        .stat-pill { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600; display: flex; align-items: center; gap: 0.4rem; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-subtle); }
+        .status-dot.active { background: var(--success); box-shadow: 0 0 8px var(--success); }
+
+        /* Responsive Breakpoints */
+        @media (max-width: 1024px) {
+            .main-container { grid-template-columns: 1fr; }
+            .sidebar { max-height: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="app-header">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <i class="fa-solid fa-wand-magic-sparkles" style="font-size: 1.5rem; color: var(--primary);"></i>
+            <h1 style="font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em;">AI Image Factory <span style="font-size: 0.7rem; color: var(--accent); vertical-align: super;">PRO</span></h1>
+        </div>
+
+        <div class="header-stats">
+            <div class="stat-pill"><i class="fa-solid fa-list-check" style="color:var(--accent);"></i> Queue: <span id="hdr-queue-cnt">0</span></div>
+            <div class="stat-pill"><i class="fa-solid fa-circle-check" style="color:var(--success);"></i> Done: <span id="hdr-done-cnt">0</span></div>
+            <div class="stat-pill"><i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> Failed: <span id="hdr-failed-cnt">0</span></div>
+            <div class="stat-pill">
+                <div class="status-dot" id="hdr-status-dot"></div>
+                <span id="hdr-status-text">Idle</span>
+            </div>
+            <div class="stat-pill" id="live-clock"><i class="fa-regular fa-clock"></i> 00:00:00</div>
+        </div>
+    </header>
+
+    <!-- Main Workspace Layout -->
+    <div class="main-container">
+
+        <!-- Sidebar Config Panel -->
+        <aside class="sidebar">
+
+            <!-- API Configuration -->
+            <div class="glass-panel sidebar-section">
+                <div class="section-title"><i class="fa-solid fa-key"></i> API Configuration</div>
+                
+                <div class="form-group">
+                    <label for="api-key-google">Google AI Studio API Key (Imagen 3)</label>
+                    <div class="input-wrapper">
+                        <input type="password" id="api-key-google" class="input-control has-btn" placeholder="AIzaSy..." />
+                        <div class="input-btn-group">
+                            <button class="icon-btn" onclick="togglePassVisibility('api-key-google')"><i class="fa-solid fa-eye"></i></button>
+                            <button class="icon-btn" onclick="clearField('api-key-google')"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="api-key-removebg">Remove.bg API Key (Pro Mode)</label>
+                    <div class="input-wrapper">
+                        <input type="password" id="api-key-removebg" class="input-control has-btn" placeholder="rm_bg_..." />
+                        <div class="input-btn-group">
+                            <button class="icon-btn" onclick="togglePassVisibility('api-key-removebg')"><i class="fa-solid fa-eye"></i></button>
+                            <button class="icon-btn" onclick="clearField('api-key-removebg')"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BG Removal Settings -->
+            <div class="glass-panel sidebar-section">
+                <div class="section-title"><i class="fa-solid fa-scissors"></i> Background Removal</div>
+                
+                <div class="form-group">
+                    <label for="bg-mode-select">Removal Engine</label>
+                    <select id="bg-mode-select" class="input-control">
+                        <option value="canvas">Client-side Canvas (FREE Offline)</option>
+                        <option value="removebg">Remove.bg API (PRO API Key Required)</option>
+                        <option value="none">Disabled (Keep Original)</option>
+                    </select>
+                </div>
+
+                <div id="canvas-settings-group">
+                    <div class="form-group">
+                        <label for="bg-tolerance">Color Threshold / Distance: <span id="lbl-tolerance">30</span></label>
+                        <input type="range" id="bg-tolerance" min="5" max="100" value="30" style="width:100%; cursor:pointer;" oninput="document.getElementById('lbl-tolerance').innerText=this.value">
+                    </div>
+                    <div class="form-group">
+                        <label for="bg-feather">Edge Smoothing (Feather): <span id="lbl-feather">2</span>px</label>
+                        <input type="range" id="bg-feather" min="0" max="10" value="2" style="width:100%; cursor:pointer;" oninput="document.getElementById('lbl-feather').innerText=this.value">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Image Settings -->
+            <div class="glass-panel sidebar-section">
+                <div class="section-title"><i class="fa-solid fa-sliders"></i> Generation Parameters</div>
+                
+                <div class="form-group">
+                    <label for="aspect-ratio">Aspect Ratio</label>
+                    <select id="aspect-ratio" class="input-control">
+                        <option value="1:1">1:1 Square</option>
+                        <option value="16:9">16:9 Landscape</option>
+                        <option value="9:16">9:16 Portrait</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="export-format">Output Format</label>
+                    <select id="export-format" class="input-control">
+                        <option value="image/png">PNG Format</option>
+                        <option value="image/jpeg">JPG Format</option>
+                        <option value="image/webp">WEBP Format</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="auto-delay">Delay Between Tasks (Sec)</label>
+                    <input type="number" id="auto-delay" class="input-control" value="3" min="1" max="60" />
+                </div>
+
+                <div class="form-group">
+                    <label for="retry-count">Max Retries on Failure</label>
+                    <input type="number" id="retry-count" class="input-control" value="2" min="0" max="5" />
+                </div>
+            </div>
+
+            <!-- Automation Controls -->
+            <div class="glass-panel sidebar-section">
+                <div class="section-title"><i class="fa-solid fa-robot"></i> Factory Automation Engine</div>
+                
+                <button id="btn-start" class="btn btn-primary btn-full" onclick="Automation.start()"><i class="fa-solid fa-play"></i> Start Automation Batch</button>
+                
+                <div class="controls-grid">
+                    <button id="btn-pause" class="btn btn-secondary btn-sm" onclick="Automation.pause()"><i class="fa-solid fa-pause"></i> Pause</button>
+                    <button id="btn-stop" class="btn btn-danger btn-sm" onclick="Automation.stop()"><i class="fa-solid fa-stop"></i> Stop</button>
+                    <button class="btn btn-secondary btn-sm" onclick="Automation.skip()"><i class="fa-solid fa-forward"></i> Skip</button>
+                    <button class="btn btn-secondary btn-sm" onclick="Automation.retryFailed()"><i class="fa-solid fa-rotate"></i> Retry Failed</button>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- Right Workspace Container -->
+        <main class="workspace">
+
+            <!-- Workspace Prompt Editor -->
+            <section class="glass-panel editor-panel">
+                <div class="editor-toolbar">
+                    <div style="font-weight: 600; font-size: 0.9rem; display:flex; align-items:center; gap:0.5rem;">
+                        <i class="fa-solid fa-terminal" style="color: var(--primary);"></i> Prompt Queue Batch Input
+                    </div>
+                    <div style="display: flex; gap: 0.5rem; flex-wrap:wrap;">
+                        <button class="btn btn-secondary btn-sm" onclick="PromptManager.cleanDuplicates()"><i class="fa-solid fa-filter"></i> Deduplicate</button>
+                        <button class="btn btn-secondary btn-sm" onclick="PromptManager.removeEmpty()"><i class="fa-solid fa-align-left"></i> Remove Empty</button>
+                        <button class="btn btn-secondary btn-sm" onclick="PromptManager.importFile()"><i class="fa-solid fa-file-import"></i> Import .TXT</button>
+                        <button class="btn btn-secondary btn-sm" onclick="PromptManager.exportFile()"><i class="fa-solid fa-file-export"></i> Export .TXT</button>
+                        <button class="btn btn-danger btn-sm" onclick="PromptManager.clear()"><i class="fa-solid fa-trash"></i> Clear</button>
+                    </div>
+                </div>
+
+                <div class="prompt-textarea-wrapper">
+                    <div class="line-numbers" id="line-numbers">1</div>
+                    <textarea id="prompt-input" class="prompt-textarea" placeholder="Enter one prompt per line...&#10;A futuristic Cyberpunk City in neon rain&#10;A cute red panda wearing a tiny astronaut helmet, isometric 3d render" oninput="PromptManager.updateStats()"></textarea>
+                </div>
+
+                <div class="editor-stats">
+                    <span>Total Prompts: <strong id="lbl-total-prompts">0</strong></span>
+                    <span>Total Characters: <strong id="lbl-total-chars">0</strong></span>
+                </div>
+            </section>
+
+            <!-- Automation Dashboard Metrics -->
+            <section class="glass-panel progress-card">
+                <div class="progress-header">
+                    <div style="font-weight: 600; font-size: 0.85rem;" id="progress-status-lbl">Engine Idle</div>
+                    <div style="font-weight: 700; font-size: 0.85rem; color: var(--accent);" id="progress-pct-lbl">0%</div>
+                </div>
+                
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="progress-bar-fill"></div>
+                </div>
+
+                <div class="progress-metrics">
+                    <div class="metric-box">
+                        <div class="metric-val" id="met-current">0 / 0</div>
+                        <div class="metric-lbl">Queue Position</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-val" id="met-eta">00:00</div>
+                        <div class="metric-lbl">Estimated Time (ETA)</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-val" id="met-speed">0.0</div>
+                        <div class="metric-lbl">Items / Min</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-val" id="met-saved">0</div>
+                        <div class="metric-lbl">IndexedDB Saved</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Output Gallery Section -->
+            <section class="glass-panel gallery-panel">
+                <div class="gallery-toolbar">
+                    <div class="search-filter-group">
+                        <div class="search-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="gallery-search" class="input-control" placeholder="Search generated prompts..." oninput="Gallery.render()">
+                        </div>
+                        <select id="filter-status" class="input-control" style="width: auto;" onchange="Gallery.render()">
+                            <option value="all">All Statuses</option>
+                            <option value="success">Completed</option>
+                            <option value="failed">Failed</option>
+                        </select>
+                        <select id="sort-order" class="input-control" style="width: auto;" onchange="Gallery.render()">
+                            <option value="newest">Newest First</option>
+                            <option value="oldest">Oldest First</option>
+                        </select>
+                    </div>
+
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-success btn-sm" onclick="ExportManager.exportZip('all')"><i class="fa-solid fa-file-zipper"></i> Export ZIP (All)</button>
+                        <button class="btn btn-secondary btn-sm" onclick="ExportManager.exportZip('nobg')"><i class="fa-solid fa-scissors"></i> Export ZIP (No BG Only)</button>
+                        <button class="btn btn-danger btn-sm" onclick="Gallery.clearAll()"><i class="fa-solid fa-trash-can"></i> Purge Database</button>
+                    </div>
+                </div>
+
+                <!-- Cards Grid -->
+                <div class="gallery-grid" id="gallery-grid">
+                    <!-- Cards injected via JS -->
+                </div>
+            </section>
+
+            <!-- Console Log Panel -->
+            <section class="glass-panel logs-panel">
+                <div class="logs-header">
+                    <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-terminal"></i> System Execution Activity Log</span>
+                    <button class="icon-btn" onclick="Logger.clear()"><i class="fa-solid fa-broom"></i></button>
+                </div>
+                <div class="logs-stream" id="logs-stream"></div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Preview Modal -->
+    <div class="modal-overlay" id="preview-modal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h3 style="font-size: 1rem; font-weight: 600;" id="modal-title">Image Details Inspection</h3>
+                <button class="icon-btn" onclick="ModalManager.close()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <img id="modal-image" class="modal-preview-img" src="" alt="Preview">
+                <div style="width: 100%;" id="modal-details"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Engine Logic -->
+    <script>
+        /**
+         * System State Management
+         */
+        const AppState = {
+            queue: [],
+            completed: [],
+            failed: [],
+            isProcessing: false,
+            isPaused: false,
+            currentIndex: 0,
+            startTime: null,
+            db: null,
+            abortController: null
+        };
+
+        /**
+         * System Logging Console System
+         */
+        const Logger = {
+            stream: document.getElementById('logs-stream'),
+            log(type, message) {
+                const time = new Date().toLocaleTimeString();
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `<span class="log-time">[${time}]</span> <span class="log-${type}">[${type}]</span> <span>${message}</span>`;
+                this.stream.appendChild(entry);
+                this.stream.scrollTop = this.stream.scrollHeight;
+                console.log(`[${type}] ${message}`);
+            },
+            info(msg) { this.log('INFO', msg); },
+            success(msg) { this.log('SUCCESS', msg); },
+            warn(msg) { this.log('WARN', msg); },
+            error(msg) { this.log('ERROR', msg); },
+            clear() { this.stream.innerHTML = ''; }
+        };
+
+        /**
+         * IndexedDB Database Engine
+         */
+        const DB = {
+            DB_NAME: 'AI_Factory_DB',
+            DB_VERSION: 1,
+            STORE_NAME: 'generations',
+
+            async init() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open(this.DB_NAME, this.DB_VERSION);
+                    request.onerror = (e) => {
+                        Logger.error('IndexedDB initialization failed.');
+                        reject(e);
+                    };
+                    request.onsuccess = (e) => {
+                        AppState.db = e.target.result;
+                        Logger.success('IndexedDB storage connection active.');
+                        resolve(AppState.db);
+                    };
+                    request.onupgradeneeded = (e) => {
+                        const db = e.target.result;
+                        if (!db.objectStoreNames.contains(this.STORE_NAME)) {
+                            const store = db.createObjectStore(this.STORE_NAME, { keyPath: 'id' });
+                            store.createIndex('timestamp', 'timestamp', { unique: false });
+                            store.createIndex('status', 'status', { unique: false });
+                        }
+                    };
+                });
+            },
+
+            async saveItem(item) {
+                return new Promise((resolve, reject) => {
+                    const tx = AppState.db.transaction([this.STORE_NAME], 'readwrite');
+                    const store = tx.objectStore(this.STORE_NAME);
+                    const req = store.put(item);
+                    req.onsuccess = () => resolve(true);
+                    req.onerror = () => reject(req.error);
+                });
+            },
+
+            async getAll() {
+                return new Promise((resolve, reject) => {
+                    if(!AppState.db) return resolve([]);
+                    const tx = AppState.db.transaction([this.STORE_NAME], 'readonly');
+                    const store = tx.objectStore(this.STORE_NAME);
+                    const req = store.getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => reject(req.error);
+                });
+            },
+
+            async deleteItem(id) {
+                return new Promise((resolve, reject) => {
+                    const tx = AppState.db.transaction([this.STORE_NAME], 'readwrite');
+                    const store = tx.objectStore(this.STORE_NAME);
+                    const req = store.delete(id);
+                    req.onsuccess = () => resolve(true);
+                    req.onerror = () => reject(req.error);
+                });
+            },
+
+            async clearStore() {
+                return new Promise((resolve, reject) => {
+                    const tx = AppState.db.transaction([this.STORE_NAME], 'readwrite');
+                    const store = tx.objectStore(this.STORE_NAME);
+                    const req = store.clear();
+                    req.onsuccess = () => resolve(true);
+                    req.onerror = () => reject(req.error);
+                });
+            }
+        };
+
+        /**
+         * Prompt Editor Manager
+         */
+        const PromptManager = {
+            input: document.getElementById('prompt-input'),
+            lines: document.getElementById('line-numbers'),
+
+            updateStats() {
+                const text = this.input.value;
+                const arr = text.split('\n').filter(l => l.trim().length > 0);
+                document.getElementById('lbl-total-prompts').innerText = arr.length;
+                document.getElementById('lbl-total-chars').innerText = text.length;
+
+                // Sync line numbers
+                const lineCount = text.split('\n').length;
+                let numHtml = '';
+                for (let i = 1; i <= Math.max(lineCount, 1); i++) {
+                    numHtml += i + '<br>';
+                }
+                this.lines.innerHTML = numHtml;
+            },
+
+            getPrompts() {
+                return this.input.value.split('\n').map(p => p.trim()).filter(p => p.length > 0);
+            },
+
+            cleanDuplicates() {
+                const unique = [...new Set(this.getPrompts())];
+                this.input.value = unique.join('\n');
+                this.updateStats();
+                Logger.info('Prompts deduplicated.');
+            },
+
+            removeEmpty() {
+                this.input.value = this.getPrompts().join('\n');
+                this.updateStats();
+                Logger.info('Empty lines removed.');
+            },
+
+            clear() {
+                this.input.value = '';
+                this.updateStats();
+            },
+
+            importFile() {
+                const fileInput = document.createElement('input');
+                fileInput.type = 'file';
+                fileInput.accept = '.txt';
+                fileInput.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        this.input.value = evt.target.result;
+                        this.updateStats();
+                        Logger.success(`Imported text file: ${file.name}`);
+                    };
+                    reader.readAsText(file);
+                };
+                fileInput.click();
+            },
+
+            exportFile() {
+                const blob = new Blob([this.input.value], { type: 'text/plain;charset=utf-8' });
+                saveAs(blob, `prompts_export_${Date.now()}.txt`);
+            }
+        };
+
+        /**
+         * Client-Side Canvas Background Removal Algorithm
+         */
+        const CanvasBgRemoval = {
+            async process(base64Data, tolerance = 30, feather = 2) {
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.crossOrigin = "Anonymous";
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+
+                        ctx.drawImage(img, 0, 0);
+                        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const data = imgData.data;
+
+                        // Sample background color from top-left pixel corner
+                        const bgR = data[0];
+                        const bgG = data[1];
+                        const bgB = data[2];
+
+                        const tolSq = tolerance * tolerance * 3;
+
+                        for (let i = 0; i < data.length; i += 4) {
+                            const r = data[i];
+                            const g = data[i + 1];
+                            const b = data[i + 2];
+
+                            // Euclidean distance square in RGB space
+                            const distSq = (r - bgR) ** 2 + (g - bgG) ** 2 + (b - bgB) ** 2;
+
+                            if (distSq <= tolSq) {
+                                // Transparent
+                                data[i + 3] = 0;
+                            } else if (feather > 0 && distSq <= tolSq * 1.5) {
+                                // Simple alpha feathering border
+                                const alphaFactor = (distSq - tolSq) / (tolSq * 0.5);
+                                data[i + 3] = Math.min(data[i + 3], Math.floor(alphaFactor * 255));
+                            }
+                        }
+
+                        ctx.putImageData(imgData, 0, 0);
+                        resolve(canvas.toDataURL('image/png'));
+                    };
+                    img.onerror = (err) => reject(err);
+                    img.src = base64Data;
+                });
+            }
+        };
+
+        /**
+         * Google Imagen 3 API Integration Engine
+         */
+        const ImagenAPI = {
+            async generate(prompt, apiKey, aspectRatio = "1:1") {
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+                
+                const requestBody = {
+                    instances: [{ prompt: prompt }],
+                    parameters: {
+                        sampleCount: 1,
+                        aspectRatio: aspectRatio,
+                        outputOptions: { mimeType: "image/png" }
+                    }
+                };
+
+                AppState.abortController = new AbortController();
+
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody),
+                    signal: AppState.abortController.signal
+                });
+
+                if (!response.ok) {
+                    const errText = await response.text();
+                    throw new Error(`Google AI API Error [${response.status}]: ${errText}`);
+                }
+
+                const data = await response.json();
+                if (data.predictions && data.predictions[0] && data.predictions[0].bytesBase64Encoded) {
+                    return `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`;
+                } else {
+                    throw new Error("Invalid API payload format returned by Google Imagen 3 API.");
+                }
+            }
+        };
+
+        /**
+         * Remove.bg API Integration Engine
+         */
+        const RemoveBgAPI = {
+            async removeBackground(base64Image, apiKey) {
+                // Convert base64 to Blob
+                const byteString = atob(base64Image.split(',')[1]);
+                const mimeString = base64Image.split(',')[0].split(':')[1].split(';')[0];
+                const ab = new ArrayBuffer(byteString.length);
+                const ia = new Uint8Array(ab);
+                for (let i = 0; i < byteString.length; i++) {
+                    ia[i] = byteString.charCodeAt(i);
+                }
+                const blob = new Blob([ab], { type: mimeString });
+
+                const formData = new FormData();
+                formData.append('image_file', blob);
+                formData.append('size', 'auto');
+
+                const response = await fetch('https://api.remove.bg/v1.0/removebg', {
+                    method: 'POST',
+                    headers: { 'X-Api-Key': apiKey },
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const err = await response.text();
+                    throw new Error(`Remove.bg Error [${response.status}]: ${err}`);
+                }
+
+                const resBlob = await response.blob();
+                return new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result);
+                    reader.readAsDataURL(resBlob);
+                });
+            }
+        };
+
+        /**
+         * Main Automation Factory Engine
+         */
+        const Automation = {
+            async start() {
+                const googleKey = document.getElementById('api-key-google').value.trim();
+                if (!googleKey) {
+                    alert('Please configure your Google AI Studio API Key first.');
+                    return;
+                }
+
+                const prompts = PromptManager.getPrompts();
+                if (prompts.length === 0) {
+                    alert('Please enter at least one valid prompt in the prompt batch input.');
+                    return;
+                }
+
+                AppState.queue = prompts.map((p, idx) => ({
+                    id: 'task_' + Date.now() + '_' + idx,
+                    prompt: p,
+                    status: 'pending',
+                    attempts: 0
+                }));
+
+                AppState.isProcessing = true;
+                AppState.isPaused = false;
+                AppState.currentIndex = 0;
+                AppState.startTime = Date.now();
+
+                this.updateUIState();
+                Logger.info(`Automation Factory Started with ${AppState.queue.length} batch tasks.`);
+
+                this.processLoop();
+            },
+
+            async processLoop() {
+                const delayMs = parseInt(document.getElementById('auto-delay').value, 10) * 1000;
+                const maxRetries = parseInt(document.getElementById('retry-count').value, 10);
+                const googleKey = document.getElementById('api-key-google').value.trim();
+                const removeBgKey = document.getElementById('api-key-removebg').value.trim();
+                const bgMode = document.getElementById('bg-mode-select').value;
+                const aspectRatio = document.getElementById('aspect-ratio').value;
+                const tolerance = parseInt(document.getElementById('bg-tolerance').value, 10);
+                const feather = parseInt(document.getElementById('bg-feather').value, 10);
+
+                while (AppState.currentIndex < AppState.queue.length && AppState.isProcessing) {
+                    if (AppState.isPaused) {
+                        Logger.warn('Automation queue paused.');
+                        this.updateUIState();
+                        break;
+                    }
+
+                    const task = AppState.queue[AppState.currentIndex];
+                    this.updateMetrics();
+                    Logger.info(`Processing Task [${AppState.currentIndex + 1}/${AppState.queue.length}]: "${task.prompt}"`);
+
+                    try {
+                        // Step 1: AI Generation
+                        task.attempts++;
+                        const originalBase64 = await ImagenAPI.generate(task.prompt, googleKey, aspectRatio);
+                        
+                        // Step 2: Background Removal Processing
+                        let noBgBase64 = null;
+                        if (bgMode === 'canvas') {
+                            Logger.info('Running client-side Canvas background extraction...');
+                            noBgBase64 = await CanvasBgRemoval.process(originalBase64, tolerance, feather);
+                        } else if (bgMode === 'removebg' && removeBgKey) {
+                            Logger.info('Calling Remove.bg Pro API...');
+                            noBgBase64 = await RemoveBgAPI.removeBackground(originalBase64, removeBgKey);
+                        }
+
+                        // Step 3: Package Record & Store
+                        const dbRecord = {
+                            id: task.id,
+                            prompt: task.prompt,
+                            originalImage: originalBase64,
+                            noBgImage: noBgBase64,
+                            timestamp: new Date().toISOString(),
+                            status: 'success',
+                            aspectRatio: aspectRatio,
+                            bgMode: bgMode
+                        };
+
+                        await DB.saveItem(dbRecord);
+                        AppState.completed.push(dbRecord);
+                        task.status = 'success';
+                        Logger.success(`Task Completed Successfully: ${task.prompt}`);
+
+                    } catch (err) {
+                        Logger.error(`Task Failed: ${err.message}`);
+                        if (task.attempts <= maxRetries) {
+                            Logger.warn(`Retrying task (Attempt ${task.attempts}/${maxRetries})...`);
+                            await this.sleep(2000);
+                            continue;
+                        } else {
+                            task.status = 'failed';
+                            AppState.failed.push(task);
+                            // Store failed status in IndexedDB
+                            await DB.saveItem({
+                                id: task.id,
+                                prompt: task.prompt,
+                                timestamp: new Date().toISOString(),
+                                status: 'failed',
+                                error: err.message
+                            });
+                        }
+                    }
+
+                    // Render updated gallery cards dynamically
+                    await Gallery.render();
+
+                    AppState.currentIndex++;
+                    this.updateMetrics();
+
+                    if (AppState.currentIndex < AppState.queue.length && AppState.isProcessing) {
+                        Logger.info(`Waiting ${delayMs / 1000}s batch execution delay...`);
+                        await this.sleep(delayMs);
+                    }
+                }
+
+                if (AppState.currentIndex >= AppState.queue.length) {
+                    AppState.isProcessing = false;
+                    Logger.success('All tasks in batch queue finished execution.');
+                    this.updateUIState();
+                }
+            },
+
+            pause() {
+                if (AppState.isProcessing) {
+                    AppState.isPaused = !AppState.isPaused;
+                    Logger.info(AppState.isPaused ? 'Automation Paused.' : 'Automation Resumed.');
+                    if (!AppState.isPaused) this.processLoop();
+                    this.updateUIState();
+                }
+            },
+
+            stop() {
+                AppState.isProcessing = false;
+                AppState.isPaused = false;
+                if (AppState.abortController) AppState.abortController.abort();
+                Logger.warn('Automation Engine stopped by operator.');
+                this.updateUIState();
+            },
+
+            skip() {
+                if (AppState.isProcessing) {
+                    Logger.info('Skipping current active prompt task...');
+                    AppState.currentIndex++;
+                }
+            },
+
+            async retryFailed() {
+                const failedItems = await DB.getAll();
+                const failedPrompts = failedItems.filter(i => i.status === 'failed').map(i => i.prompt);
+                if (failedPrompts.length === 0) {
+                    alert('No failed tasks found to retry.');
+                    return;
+                }
+                PromptManager.input.value = failedPrompts.join('\n');
+                PromptManager.updateStats();
+                Logger.info(`Loaded ${failedPrompts.length} failed prompts back into editor.`);
+            },
+
+            sleep(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            },
+
+            updateUIState() {
+                const dot = document.getElementById('hdr-status-dot');
+                const txt = document.getElementById('hdr-status-text');
+                const btnStart = document.getElementById('btn-start');
+
+                if (AppState.isProcessing && !AppState.isPaused) {
+                    dot.className = 'status-dot active';
+                    txt.innerText = 'Processing Queue';
+                    btnStart.disabled = true;
+                    btnStart.style.opacity = '0.5';
+                } else if (AppState.isPaused) {
+                    dot.className = 'status-dot';
+                    txt.innerText = 'Queue Paused';
+                } else {
+                    dot.className = 'status-dot';
+                    txt.innerText = 'Idle';
+                    btnStart.disabled = false;
+                    btnStart.style.opacity = '1';
+                }
+            },
+
+            updateMetrics() {
+                const total = AppState.queue.length;
+                const current = AppState.currentIndex;
+                const pct = total > 0 ? Math.round((current / total) * 100) : 0;
+
+                document.getElementById('progress-bar-fill').style.width = `${pct}%`;
+                document.getElementById('progress-pct-lbl').innerText = `${pct}%`;
+                document.getElementById('met-current').innerText = `${current} / ${total}`;
+                document.getElementById('hdr-queue-cnt').innerText = total - current;
+                document.getElementById('hdr-done-cnt').innerText = AppState.completed.length;
+                document.getElementById('hdr-failed-cnt').innerText = AppState.failed.length;
+                document.getElementById('met-saved').innerText = AppState.completed.length;
+
+                // Speed & ETA Calculation
+                if (AppState.startTime && current > 0) {
+                    const elapsedSec = (Date.now() - AppState.startTime) / 1000;
+                    const itemsPerMin = ((current / elapsedSec) * 60).toFixed(1);
+                    const remainingItems = total - current;
+                    const etaSec = Math.round((remainingItems / (current / elapsedSec)));
+
+                    document.getElementById('met-speed').innerText = itemsPerMin;
+                    document.getElementById('met-eta').innerText = this.formatTime(etaSec);
+                }
+            },
+
+            formatTime(seconds) {
+                if (isNaN(seconds) || seconds <= 0) return "00:00";
+                const m = Math.floor(seconds / 60);
+                const s = Math.floor(seconds % 60);
+                return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            }
+        };
+
+        /**
+         * Gallery Rendering & Management
+         */
+        const Gallery = {
+            async render() {
+                const grid = document.getElementById('gallery-grid');
+                const items = await DB.getAll();
+                
+                const searchQuery = document.getElementById('gallery-search').value.toLowerCase();
+                const statusFilter = document.getElementById('filter-status').value;
+                const sortOrder = document.getElementById('sort-order').value;
+
+                let filtered = items.filter(item => {
+                    const matchesSearch = item.prompt.toLowerCase().includes(searchQuery);
+                    const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
+                    return matchesSearch && matchesStatus;
+                });
+
+                filtered.sort((a, b) => {
+                    const timeA = new Date(a.timestamp).getTime();
+                    const timeB = new Date(b.timestamp).getTime();
+                    return sortOrder === 'newest' ? timeB - timeA : timeA - timeB;
+                });
+
+                if (filtered.length === 0) {
+                    grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-subtle); padding: 3rem 0;">No generation outputs found in database.</div>`;
+                    return;
+                }
+
+                grid.innerHTML = filtered.map(item => this.createCardHTML(item)).join('');
+            },
+
+            createCardHTML(item) {
+                const isSuccess = item.status === 'success';
+                const hasNoBg = Boolean(item.noBgImage);
+                const activeImg = item.originalImage || '';
+                
+                let aspectClass = '';
+                if(item.aspectRatio === '16:9') aspectClass = 'aspect-16-9';
+                if(item.aspectRatio === '9:16') aspectClass = 'aspect-9-16';
+
+                return `
+                <div class="image-card" id="card-${item.id}">
+                    <div class="card-preview-wrapper ${aspectClass}">
+                        ${isSuccess ? `
+                            <img id="img-${item.id}" class="card-img" src="${activeImg}" alt="${item.prompt}">
+                            ${hasNoBg ? `
+                            <div class="card-tabs">
+                                <button class="card-tab-btn active" onclick="Gallery.switchCardTab('${item.id}', 'orig')">Orig</button>
+                                <button class="card-tab-btn" onclick="Gallery.switchCardTab('${item.id}', 'nobg')">No BG</button>
+                            </div>` : ''}
+                        ` : `
+                            <div style="position:absolute; top:40%; left:0; width:100%; text-align:center; color:var(--danger); font-size:0.8rem; padding:0 0.5rem;">
+                                Generation Failed
+                            </div>
+                        `}
+                        <span class="card-badge ${isSuccess ? 'badge-success' : 'badge-failed'}">${item.status}</span>
+                    </div>
+
+                    <div class="card-details">
+                        <div class="card-prompt" title="${item.prompt}">${item.prompt}</div>
+                        <div class="card-meta">
+                            <span>${new Date(item.timestamp).toLocaleTimeString()}</span>
+                            <span>${item.aspectRatio || '1:1'}</span>
+                        </div>
+                        <div class="card-actions">
+                            ${isSuccess ? `
+                                <button class="icon-btn" title="Inspect" onclick="ModalManager.open('${item.id}')"><i class="fa-solid fa-expand"></i></button>
+                                <button class="icon-btn" title="Download PNG" onclick="Gallery.downloadSingle('${item.id}', 'png')"><i class="fa-solid fa-download"></i></button>
+                                <button class="icon-btn" title="Copy Prompt" onclick="navigator.clipboard.writeText('${item.prompt.replace(/'/g, "\\'")}')"><i class="fa-solid fa-copy"></i></button>
+                            ` : ''}
+                            <button class="icon-btn" title="Delete" style="color:var(--danger);" onclick="Gallery.delete('${item.id}')"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                </div>`;
+            },
+
+            async switchCardTab(id, type) {
+                const items = await DB.getAll();
+                const item = items.find(i => i.id === id);
+                if (!item) return;
+
+                const imgEl = document.getElementById(`img-${id}`);
+                const card = document.getElementById(`card-${id}`);
+                const btns = card.querySelectorAll('.card-tab-btn');
+
+                if (type === 'nobg' && item.noBgImage) {
+                    imgEl.src = item.noBgImage;
+                    btns[0].classList.remove('active');
+                    btns[1].classList.add('active');
+                } else {
+                    imgEl.src = item.originalImage;
+                    btns[0].classList.add('active');
+                    if (btns[1]) btns[1].classList.remove('active');
+                }
+            },
+
+            async downloadSingle(id, format = 'png') {
+                const items = await DB.getAll();
+                const item = items.find(i => i.id === id);
+                if (!item || !item.originalImage) return;
+
+                const safeName = item.prompt.slice(0, 30).replace(/[^a-z0-9]/gi, '_');
+                saveAs(item.originalImage, `${safeName}_${item.id}.${format}`);
+            },
+
+            async delete(id) {
+                await DB.deleteItem(id);
+                Logger.info(`Deleted item [${id}] from database.`);
+                this.render();
+            },
+
+            async clearAll() {
+                if (confirm('Are you sure you want to permanently purge all stored images from IndexedDB?')) {
+                    await DB.clearStore();
+                    Logger.warn('Database completely purged.');
+                    this.render();
+                }
+            }
+        };
+
+        /**
+         * ZIP Bulk Export Engine
+         */
+        const ExportManager = {
+            async exportZip(mode = 'all') {
+                const items = await DB.getAll();
+                const successItems = items.filter(i => i.status === 'success');
+
+                if (successItems.length === 0) {
+                    alert('No successful generations available to export.');
+                    return;
+                }
+
+                Logger.info(`Preparing ZIP package with ${successItems.length} items...`);
+                const zip = new JSZip();
+                const origFolder = zip.folder("originals");
+                const noBgFolder = zip.folder("no_background");
+
+                const metadata = [];
+
+                successItems.forEach((item, idx) => {
+                    const safePrompt = item.prompt.slice(0, 30).replace(/[^a-z0-9]/gi, '_');
+                    const filename = `${idx + 1}_${safePrompt}`;
+
+                    if ((mode === 'all' || mode === 'orig') && item.originalImage) {
+                        const base64Data = item.originalImage.split(',')[1];
+                        origFolder.file(`${filename}_original.png`, base64Data, { base64: true });
+                    }
+
+                    if ((mode === 'all' || mode === 'nobg') && item.noBgImage) {
+                        const base64Data = item.noBgImage.split(',')[1];
+                        noBgFolder.file(`${filename}_nobg.png`, base64Data, { base64: true });
+                    }
+
+                    metadata.push({
+                        id: item.id,
+                        prompt: item.prompt,
+                        timestamp: item.timestamp,
+                        aspectRatio: item.aspectRatio,
+                        bgMode: item.bgMode
+                    });
+                });
+
+                zip.file("metadata.json", JSON.stringify(metadata, null, 2));
+
+                const content = await zip.generateAsync({ type: "blob" });
+                saveAs(content, `AI_Factory_Export_${Date.now()}.zip`);
+                Logger.success("ZIP Export downloaded successfully.");
+            }
+        };
+
+        /**
+         * Modal Management
+         */
+        const ModalManager = {
+            async open(id) {
+                const items = await DB.getAll();
+                const item = items.find(i => i.id === id);
+                if (!item) return;
+
+                document.getElementById('modal-image').src = item.originalImage;
+                document.getElementById('modal-details').innerHTML = `
+                    <p style="font-size:0.9rem; margin-bottom:0.5rem;"><strong>Prompt:</strong> ${item.prompt}</p>
+                    <p style="font-size:0.8rem; color:var(--text-muted);"><strong>Timestamp:</strong> ${new Date(item.timestamp).toLocaleString()}</p>
+                    <p style="font-size:0.8rem; color:var(--text-muted);"><strong>Aspect Ratio:</strong> ${item.aspectRatio || '1:1'}</p>
+                `;
+                document.getElementById('preview-modal').classList.add('active');
+            },
+            close() {
+                document.getElementById('preview-modal').classList.remove('active');
+            }
+        };
+
+        /**
+         * UI Helpers & Event Bindings
+         */
+        function togglePassVisibility(id) {
+            const input = document.getElementById(id);
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+
+        function clearField(id) {
+            document.getElementById(id).value = '';
+            localStorage.removeItem(id);
+        }
+
+        // Auto Save API Keys & Settings to LocalStorage
+        function initSettingsPersistence() {
+            const fields = ['api-key-google', 'api-key-removebg', 'bg-mode-select', 'aspect-ratio', 'auto-delay'];
+            fields.forEach(id => {
+                const el = document.getElementById(id);
+                const saved = localStorage.getItem(id);
+                if (saved !== null) el.value = saved;
+
+                el.addEventListener('change', () => localStorage.setItem(id, el.value));
+                el.addEventListener('keyup', () => localStorage.setItem(id, el.value));
+            });
+        }
+
+        // Live Header Clock
+        function startClock() {
+            setInterval(() => {
+                document.getElementById('live-clock').innerHTML = `<i class="fa-regular fa-clock"></i> ${new Date().toLocaleTimeString()}`;
+            }, 1000);
+        }
+
+        // Application Initialization Entry Point
+        window.addEventListener('DOMContentLoaded', async () => {
+            initSettingsPersistence();
+            startClock();
+            PromptManager.updateStats();
+
+            try {
+                await DB.init();
+                await Gallery.render();
+                Logger.info('AI Factory System Engine successfully initialized and ready.');
+            } catch (err) {
+                Logger.error('Engine startup encountered errors.');
+            }
+        });
+    </script>
+</body>
+</html>
